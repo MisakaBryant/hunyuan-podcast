@@ -1,9 +1,14 @@
 import json
-import re
+import logging
 import time
 from typing import AsyncGenerator
+from kafka import KafkaProducer
 
 import aiohttp
+
+logger = logging.getLogger(__name__)
+producer = KafkaProducer(value_serializer=lambda v: json.dumps(v).encode('utf-8'),
+                         bootstrap_servers='192.168.1.151:9092')
 
 URL = "http://127.0.0.1:8020/v1/chat/completions"
 SYS_PROMPT = ("你现在是一位撰稿人，提供播客稿，要使多角色间的互动交流自然，精准呈现真人交流方式（如：能够接梗玩梗、立场冲突、激烈交流、愉快或不愉快的"
@@ -36,7 +41,6 @@ async def _get_vllm(url, body) -> AsyncGenerator[str, None]:
     payload = body
     headers = {"Content-Type": "application/json"}
 
-    text = ""
     rep_id = None
     async with aiohttp.ClientSession() as session:
         async with session.post(url, json=payload, headers=headers) as resp:
@@ -54,20 +58,12 @@ async def _get_vllm(url, body) -> AsyncGenerator[str, None]:
                     if delta:
                         if first_token_t is None:
                             first_token_t = time.time()
-                        text += delta
                         token_cnt += len(delta)  # 字符级计数（可换 split）
+
                         print(delta, end="", flush=True)
                         yield str({"response_id": rep_id, "end": 0, "token": delta})
 
             total_t = time.time() - first_token_t
-            print(f"\n----- 统计 -----")
-            print(f"首 token 延迟：{(first_token_t - time.time() + total_t) * 1000:.1f} ms")
-            print(f"输出速度：{token_cnt / total_t:.1f} 字符/s")
-
-    think_match = re.search(r'<think>(.*?)</think>', text, re.DOTALL)
-    answer_match = re.search(r'<answer>(.*?)</answer>', text, re.DOTALL)
-
-    think_text = think_match.group(1).strip() if think_match else ""
-    answer_text = answer_match.group(1).strip() if answer_match else ""
-
-    yield str({"response_id": rep_id, "end": 1, "think": think_text, "answer": answer_text})
+            logger.info(f"\n----- 统计 -----")
+            logger.info(f"首 token 延迟：{(first_token_t - time.time() + total_t) * 1000:.1f} ms")
+            logger.info(f"输出速度：{token_cnt / total_t:.1f} 字符/s")
