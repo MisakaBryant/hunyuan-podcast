@@ -1,4 +1,5 @@
-from database import Task, get_database_session
+from core.database import get_database_session
+from model.task import Task
 
 
 def get_task(task_id):
@@ -10,14 +11,17 @@ def insert_task(task_id):
     with get_database_session() as db_session:
         db_session.add(task)
 
-def update_task(task_id, param, text, speech):
+def update_task(task_id, prompt=None, text=None, speech=None):
     with get_database_session() as db_session:
         task = db_session.get(Task, task_id)
         if task is None:
             raise RuntimeError(f"Task not found: {task_id}")
-        task.param = param
-        task.text = text
-        task.speech = speech
+        if prompt is not None:
+            task.prompt = prompt
+        if text is not None:
+            task.text = text
+        if speech is not None:
+            task.speech = speech
 
 def delete_task(task_id):
     with get_database_session() as db_session:

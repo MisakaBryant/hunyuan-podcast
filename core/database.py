@@ -1,6 +1,6 @@
 from contextlib import contextmanager
 
-from sqlalchemy import create_engine, Column, Integer, Boolean, JSON, TEXT, String
+from sqlalchemy import create_engine
 from sqlalchemy.orm import scoped_session, sessionmaker, declarative_base
 
 engine = create_engine("sqlite:///podcast.db", future=True)
@@ -18,12 +18,3 @@ def get_database_session():
     except Exception as e:
         _session.rollback()
         raise e
-
-
-class Task(Base):
-    __tablename__ = "tasks"
-    id = Column(Integer, primary_key=True)
-    done = Column(Boolean)
-    param = Column(JSON)
-    text = Column(TEXT)
-    speech = Column(String)
