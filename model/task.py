@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, Boolean, JSON, TEXT, String
+from sqlalchemy import Column, Boolean, JSON, TEXT, String
 
 from core.database import Base
 

@@ -3,6 +3,7 @@ from fastapi import FastAPI
 from sse_starlette import EventSourceResponse
 from starlette.staticfiles import StaticFiles
 
+from core.database import Base, engine
 from service.task_service import Prompt, new_task
 from service.tts_service import audio_generator
 from service.vllm_service import text_generator
@@ -10,6 +11,7 @@ from service.vllm_service import text_generator
 app = FastAPI()
 app.mount("/output", StaticFiles(directory="output"), name="output")
 
+Base.metadata.create_all(bind=engine)
 
 @app.post("/task")
 async def create_task(prompt: Prompt):

@@ -5,18 +5,24 @@ import shutil
 from pathlib import Path
 
 from gradio_client import Client as GradIOClient, handle_file
-from kafka import KafkaConsumer
+from kafka import KafkaConsumer, TopicPartition
 
 from dao.task_dao import get_task, update_task
 from dto.prompt import EmoControlMethod, Prompt
 
+logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 URL = "http://127.0.0.1:7860/"
 client = GradIOClient(URL)
-consumer = KafkaConsumer('test_data', bootstrap_servers=['192.168.1.151:9092'])
+consumer = KafkaConsumer(
+    bootstrap_servers=['192.168.1.151:9092'],
+    auto_offset_reset='earliest'
+)
+consumer.assign([TopicPartition('podcast_text', 0)])
 
 
 async def audio_generator(task_id):
+    logger.info(f"Start generating audio for task {task_id}")
     output_dir = Path("output") / task_id
     prompt_dict = get_task(task_id).prompt
     prompt = Prompt.model_validate(prompt_dict)
@@ -27,15 +33,29 @@ async def audio_generator(task_id):
         seq_list.append(seq)
         speaker = segment["speaker"]
         text = segment["text"]
-        tmp_path = await asyncio.to_thread(_gen_wav, prompt.podcast_list, speaker, text)
+        logger.info(f"Segment {seq}: Speaker {speaker}, Text: {text}")
+        try:
+            tmp_path = await asyncio.to_thread(_gen_wav, prompt.podcast_list, speaker, text)
+        except Exception as e:
+            logger.error(f"Error in to_thread: {e}")
+            raise
         if tmp_path:
             permanent = output_dir / f"{seq}.wav"
-            await asyncio.to_thread(shutil.copy, tmp_path, permanent)
+            logger.info(f"Writing to {permanent}")
+            try:
+                await asyncio.to_thread(shutil.copy, tmp_path, permanent)
+            except Exception as e:
+                logger.error(f"Error copying file: {e}")
+                raise
             public_url = f"/output/{task_id}/{seq}.wav"
             yield {"event": "audio", "data": json.dumps({"seq": seq, "url": public_url})}
 
     if seq_list:  # 防止空任务
-        audio_url = await asyncio.create_task(concat_to_whole(task_id, seq_list, output_dir))
+        try:
+            audio_url = await asyncio.create_task(concat_to_whole(task_id, seq_list, output_dir))
+        except Exception as e:
+            logger.error(f"Error in concat_to_whole: {e}")
+            raise
         update_task(task_id, speech=audio_url)
         yield {"event": "finish", "data": json.dumps({"task_id": task_id, "url": audio_url})}
 
@@ -44,9 +64,9 @@ async def audio_generator(task_id):
 
 def _gen_wav(podcasts: list, current_speaker, content) -> str | None:
     podcast = podcasts[ord(current_speaker) - ord('A')]
-    emo_control_method = podcast.emo_control_method
-    emo = podcast.emo
-    voice_path = podcast.voice_path
+    emo_control_method = EmoControlMethod(podcast["emo_control_method"])
+    emo = podcast["emo"]
+    voice_path = podcast["voice_path"]
     return _gen_single(content, emo_control_method, emo, voice_path)
 
 

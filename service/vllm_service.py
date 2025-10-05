@@ -9,12 +9,14 @@ from kafka import KafkaProducer
 from dao.task_dao import get_task, update_task
 from dto.prompt import Prompt
 
+logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 producer = KafkaProducer(value_serializer=lambda v: json.dumps(v).encode('utf-8'),
                          bootstrap_servers='192.168.1.151:9092')
 SEG_PATTERN = re.compile(r'\n([A-Z]):')
-ANSWER_START_PATTERN = re.compile(r'<answer>', re.IGNORECASE)
-ANSWER_END_PATTERN = re.compile(r'</answer>', re.IGNORECASE)
+ANSWER_START_PATTERN = re.compile(r'<\s*a\s*n\s*s\s*w\s*e\s*r\s*>', re.IGNORECASE)
+ANSWER_END_PATTERN = re.compile(r'<\s*/\s*a\s*n\s*s\s*w\s*e\s*r\s*>', re.IGNORECASE)
+PARENTHESIS_PATTERN = re.compile(r'\(.*?\)')
 
 URL = "http://127.0.0.1:8020/v1/chat/completions"
 SYS_PROMPT = ("你现在是一位撰稿人，提供播客稿，要使多角色间的互动交流自然，精准呈现真人交流方式（如：能够接梗玩梗、立场冲突、激烈交流、愉快或不愉快的"
@@ -82,13 +84,13 @@ async def _get_vllm(url, body):
                         buffer += delta
                         # 只对答案分片
                         if not is_answer:
-                            m = ANSWER_START_PATTERN.match(chunk)
+                            m = ANSWER_START_PATTERN.search(buffer)
                             if m:
                                 is_answer = True
                                 # 去掉<answer>以及之前的内容
                                 buffer = buffer[m.end():]
                         if is_answer:
-                            m = ANSWER_END_PATTERN.match(chunk)
+                            m = ANSWER_END_PATTERN.search(buffer)
                             if m:
                                 # 去掉</answer>
                                 buffer = buffer[:m.start()]
@@ -100,9 +102,12 @@ async def _get_vllm(url, body):
                             head, buffer = buffer[:m.start()], buffer[m.end():]
                             # 上一段写入kafka
                             if current_speaker and head.strip():
-                                producer.send("podcast_text", {"seq": seq, "speaker": current_speaker, "text": head.strip()})
-                                current_speaker = speaker
+                                # 去掉头尾空格和括号内内容
+                                head = PARENTHESIS_PATTERN.sub("", head).strip()
+                                logger.info(f"Segment {seq}: Speaker {current_speaker}, Text: {head}")
+                                producer.send("podcast_text", {"seq": seq, "speaker": current_speaker, "text": head})
                                 seq += 1
+                            current_speaker = speaker
                         # 统计
                         if first_token_t is None:
                             first_token_t = time.time()
@@ -113,9 +118,11 @@ async def _get_vllm(url, body):
 
             # 最后一段写入kafka
             if current_speaker and buffer.strip():
-                producer.send("podcast_text", {"seq": seq, "speaker": current_speaker, "text": buffer.strip()})
+                # 去掉头尾空格和括号内内容
+                buffer = PARENTHESIS_PATTERN.sub("", buffer).strip()
+                producer.send("podcast_text", {"seq": seq, "speaker": current_speaker, "text": buffer})
             total_t = time.time() - first_token_t
-            logger.info(f"\n----- 统计 -----")
+            logger.info("\n----- 统计 -----")
             logger.info(f"首 token 延迟：{(first_token_t - time.time() + total_t) * 1000:.1f} ms")
             logger.info(f"输出速度：{token_cnt / total_t:.1f} 字符/s")
 
