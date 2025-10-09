@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hunyuan Podcast</title>
+    <!-- Powered by Alpine.js -->
+    <script src="https://cdn.jsdelivr.net/gh/alpinejs/alpine@v2.8.2/dist/alpine.min.js" defer></script>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+</head>
+<body class="bg-gray-100 p-4">
+    <div class="max-w-4xl mx-auto" x-data="podcastApp()" x-init="loadHistories()">
+        <!-- 参数设置表单 -->
+        <div class="bg-white rounded-lg shadow p-6 mb-6">
+            <h2 class="text-xl font-bold mb-4">生成设置</h2>
+            <form @submit.prevent="submitTask" class="space-y-4">
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium mb-1">主题</label>
+                        <input type="text" x-model="theme" class="w-full border rounded p-2" required>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1">风格</label>
+                        <input type="text" x-model="style" class="w-full border rounded p-2" required>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1">长度</label>
+                        <input type="number" x-model="length" class="w-full border rounded p-2" required>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1">播客数量</label>
+                        <input type="number" x-model="num" class="w-full border rounded p-2" min="1" required>
+                    </div>
+                </div>
+
+                <!-- 播客音色设置 -->
+                <div class="space-y-4">
+                    <h3 class="text-lg font-medium">播客音色设置</h3>
+                    <template x-for="(podcast, index) in podcast_list" :key="index">
+                        <div class="border p-4 rounded">
+                            <div class="flex justify-between mb-2">
+                                <span x-text="'播客 ' + (index + 1)"></span>
+                                <button type="button" @click="removePodcast(index)" 
+                                        class="text-red-500" x-show="podcast_list.length > 1">删除</button>
+                            </div>
+                            <div class="space-y-2">
+                                <div>
+                                    <label class="block text-sm font-medium mb-1">情感控制方法</label>
+                                    <select x-model="podcast.emo_control_method" class="w-full border rounded p-2">
+                                        <option>与音色参考音频相同</option>
+                                        <option>使用情感参考音频</option>
+                                        <option>使用情感向量控制</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium mb-1">音色文件路径</label>
+                                    <input type="text" x-model="podcast.voice_path" class="w-full border rounded p-2">
+                                </div>
+                            </div>
+                        </div>
+                    </template>
+                    <button type="button" @click="addPodcast" 
+                            class="text-blue-500" x-show="podcast_list.length < num">添加播客音色</button>
+                </div>
+
+                <button type="submit" 
+                        :disabled="isGenerating" 
+                        class="w-full bg-blue-500 text-white py-2 px-4 rounded hover:bg-blue-600 disabled:bg-gray-400">
+                    <span x-text="isGenerating ? '生成中...' : '开始生成'"></span>
+                </button>
+            </form>
+        </div>
+
+        <!-- 生成结果展示 -->
+        <div class="bg-white rounded-lg shadow p-6 mb-6" x-show="generatedText">
+            <h2 class="text-xl font-bold mb-4">生成结果</h2>
+            <div class="whitespace-pre-wrap mb-4" x-text="generatedText"></div>
+            
+            <!-- 音频播放器 -->
+            <div x-show="Object.keys(audioUrls).length > 0" class="space-y-2">
+                <template x-for="(url, seq) in audioUrls" :key="seq">
+                    <div>
+                        <p class="text-sm text-gray-600" x-text="'片段 ' + (parseInt(seq) + 1)"></p>
+                        <audio :src="url" controls class="w-full"></audio>
+                    </div>
+                </template>
+                <div x-show="finalAudioUrl">
+                    <p class="font-medium">完整音频：</p>
+                    <audio :src="finalAudioUrl" controls class="w-full"></audio>
+                </div>
+            </div>
+        </div>
+
+        <!-- 历史记录 -->
+        <div class="bg-white rounded-lg shadow p-6">
+            <h2 class="text-xl font-bold mb-4">历史记录</h2>
+            <div class="space-y-4">
+                <template x-for="history in histories" :key="history.id">
+                    <div class="border-b pb-4">
+                        <p class="font-medium" x-text="JSON.parse(history.prompt).theme"></p>
+                        <p class="text-sm text-gray-600 mb-2" x-text="history.text"></p>
+                        <audio x-show="history.speech" :src="history.speech" controls class="w-full"></audio>
+                    </div>
+                </template>
+            </div>
+            
+            <!-- 分页控制 -->
+            <div class="flex justify-between items-center mt-4">
+                <button @click="currentPage--; loadHistories()" 
+                        :disabled="currentPage <= 1"
+                        class="px-4 py-2 border rounded disabled:opacity-50">上一页</button>
+                <span x-text="'第 ' + currentPage + ' 页'"></span>
+                <button @click="currentPage++; loadHistories()" 
+                        class="px-4 py-2 border rounded">下一页</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function podcastApp() {
+            return {
+                // 表单数据
+                theme: '播客',
+                length: 1000,
+                style: '严肃',
+                num: 1,
+                podcast_list: [{
+                    emo_control_method: '与音色参考音频相同',
+                    emo: [0, 0, 0, 0, 0, 0, 0, 0],
+                    voice_path: 'voice/saki.wav'
+                }],
+                
+                // 状态数据
+                taskId: '',
+                generatedText: '',
+                audioUrls: {},
+                finalAudioUrl: '',
+                histories: [],
+                currentPage: 1,
+                pageSize: 10,
+                isGenerating: false,
+                textStream: null,
+                audioStream: null,
+
+                // 初始化
+                init() {
+                    this.loadHistories();
+                },
+
+                // 方法
+                async submitTask() {
+                    this.isGenerating = true;
+                    this.generatedText = '';
+                    this.audioUrls = {};
+                    this.finalAudioUrl = '';
+                    
+                    try {
+                        const response = await fetch('/task', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                theme: this.theme,
+                                length: parseInt(this.length),
+                                style: this.style,
+                                num: parseInt(this.num),
+                                podcast_list: this.podcast_list
+                            })
+                        });
+                        const data = await response.json();
+                        this.taskId = data.task_id;
+                        
+                        this.startTextStream();
+                    } catch (error) {
+                        console.error('Error:', error);
+                        this.isGenerating = false;
+                    }
+                },
+
+                startTextStream() {
+                    this.textStream = new EventSource(`/v1/stream/text?task_id=${this.taskId}`);
+                    this.textStream.onmessage = (event) => {
+                        const data = JSON.parse(event.data);
+                        if (data.end === 1) {
+                            this.textStream.close();
+                            this.startAudioStream();
+                        } else {
+                            this.generatedText += data.token;
+                        }
+                    };
+                },
+
+                startAudioStream() {
+                    this.audioStream = new EventSource(`/v1/stream/audio?task_id=${this.taskId}`);
+                    this.audioStream.onmessage = (event) => {
+                        const data = JSON.parse(event.data);
+                        if (event.type === 'audio') {
+                            this.audioUrls[data.seq] = data.url;
+                        } else if (event.type === 'finish') {
+                            this.finalAudioUrl = data.url;
+                            this.audioStream.close();
+                            this.isGenerating = false;
+                            this.loadHistories();
+                        }
+                    };
+                },
+
+                async loadHistories() {
+                    try {
+                        const response = await fetch(`/v1/histories?page=${this.currentPage}&size=${this.pageSize}`);
+                        this.histories = await response.json();
+                    } catch (error) {
+                        console.error('Error loading histories:', error);
+                    }
+                },
+
+                addPodcast() {
+                    this.podcast_list.push({
+                        emo_control_method: '与音色参考音频相同',
+                        emo: [0, 0, 0, 0, 0, 0, 0, 0],
+                        voice_path: ''
+                    });
+                },
+
+                removePodcast(index) {
+                    this.podcast_list.splice(index, 1);
+                }
+            };
+        }
+    </script>
+</body>
+</html>
