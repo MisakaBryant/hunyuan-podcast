@@ -4,12 +4,13 @@ from sse_starlette import EventSourceResponse
 from starlette.staticfiles import StaticFiles
 
 from core.database import Base, engine
-from service.task_service import Prompt, new_task
+from service.task_service import Prompt, get_history_page, new_task
 from service.tts_service import audio_generator
 from service.vllm_service import text_generator
 
 app = FastAPI()
 app.mount("/output", StaticFiles(directory="output"), name="output")
+app.mount("/", StaticFiles(directory=".", html=True), name="static")
 
 Base.metadata.create_all(bind=engine)
 
@@ -25,6 +26,10 @@ def stream_text(task_id: str):
 @app.get("/v1/stream/audio")
 def stream_audio(task_id: str):
     return EventSourceResponse(audio_generator(task_id))
+
+@app.get("/v1/histories")
+def get_histories(page: int, size: int):
+    return get_history_page(page, size)
 
 
 if __name__ == "__main__":

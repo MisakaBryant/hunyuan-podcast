@@ -29,7 +29,7 @@ class Prompt(BaseModel):
     "num": 1,
     "podcast_list": [
         {
-            "emo_control_method": "SAME",
+            "emo_control_method": "与音色参考音频相同",
             "emo": [0, 0, 0, 0, 0, 0, 0, 0],
             "voice_path": "voice/saki.wav"
         }
