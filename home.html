@@ -52,6 +52,20 @@
                                         <option>使用情感向量控制</option>
                                     </select>
                                 </div>
+                                <div x-show="podcast.emo_control_method === '使用情感向量控制'">
+                                    <label class="block text-sm font-medium mb-1">情感向量 (8维)</label>
+                                    <div class="grid grid-cols-4 gap-2">
+                                        <template x-for="(value, emoIndex) in podcast.emo" :key="emoIndex">
+                                            <div>
+                                                <label x-text="['高兴', '愤怒', '悲伤', '害怕', '厌恶', '忧郁', '惊讶', '平静'][emoIndex]"></label>
+                                                <input type="number" step="0.1" min="0" max="1" 
+                                                    x-model.number="podcast.emo[emoIndex]" 
+                                                    class="border rounded p-2 w-full"
+                                                    >
+                                            </div>
+                                        </template>
+                                    </div>
+                                </div>
                                 <div>
                                     <label class="block text-sm font-medium mb-1">音色文件路径</label>
                                     <input type="text" x-model="podcast.voice_path" class="w-full border rounded p-2">
