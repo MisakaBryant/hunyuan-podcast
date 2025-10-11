@@ -38,10 +38,10 @@ def process_input(user_input):
 
         except requests.exceptions.RequestException as e:
             logger.error(f"错误：无法获取网页内容。 {e}")
-            return f"错误：无法获取网页内容。 {e}"
+            return None
         except Exception as e:
             logger.error(f"解析网页时发生未知错误: {e}")
-            return f"解析网页时发生未知错误: {e}"
+            return None
 
     # --- 2. 检查输入是否为文件路径 ---
     elif os.path.exists(user_input):
@@ -82,11 +82,11 @@ def process_input(user_input):
 
             else:
                 logger.error(f"错误：不支持的文件格式 '{file_extension}'。")
-                return f"错误：不支持的文件格式 '{file_extension}'。\n目前支持 .txt, .pdf, .md, .docx 文件。"
+                return None
 
         except Exception as e:
             logger.error(f"读取文件时发生错误: {e}")
-            return f"读取文件时发生错误: {e}"
+            return None
 
     # --- 3. 如果既不是 URL 也不是文件路径，则视为普通字符串 ---
     else:

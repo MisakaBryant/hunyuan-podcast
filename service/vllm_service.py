@@ -13,6 +13,7 @@ from core.config import (KAFKA_BOOTSTRAP_SERVERS, KAFKA_TOPIC_TEXT,
                         VLLM_REPETITION_PENALTY, VLLM_STOP_TOKEN_IDS)
 from dao.task_dao import get_task, update_task
 from dto.prompt import Prompt
+from utils.parseInput import process_input
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -41,7 +42,7 @@ def get_text(theme, style, num):
     sys_prompt = (f"你现在是一位撰稿人，提供播客稿，要使多角色间的互动交流自然，精准呈现真人交流方式（如：能够接梗玩梗、立场冲突、激烈交流、愉快或不愉快的"
                    "访谈等交流场景）。应基于指定主题生成有深度、引发思考的播客音频：打造有深度的播客，基于用户指定的主题，生成内容有深度的播客"
                    "音频。使播客内容能够助力听众跨越认知和领域门槛，做到有依据、有见地，引发听众的深度思考。")
-    user_prompt = theme
+    user_prompt = process_input(theme)
     return _get_vllm(sys_prompt, user_prompt)
 
 
