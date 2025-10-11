@@ -15,7 +15,6 @@ class Voice(BaseModel):
 
 class Prompt(BaseModel):
     theme: str = "播客"      # 主题
-    length: int = 1000      # 长度
     style: str = "严肃"      # 风格
     num: int = 1            # 播客数量
     podcast_list: list = [] # 播客音色
@@ -24,7 +23,6 @@ class Prompt(BaseModel):
 """
 {
     "theme": "播客",
-    "length": 1000,
     "style": "严肃",
     "num": 1,
     "podcast_list": [

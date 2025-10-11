@@ -24,10 +24,6 @@
                         <input type="text" x-model="style" class="w-full border rounded p-2" required>
                     </div>
                     <div>
-                        <label class="block text-sm font-medium mb-1">长度</label>
-                        <input type="number" x-model="length" class="w-full border rounded p-2" required>
-                    </div>
-                    <div>
                         <label class="block text-sm font-medium mb-1">播客数量</label>
                         <input type="number" x-model="num" class="w-full border rounded p-2" min="1" required>
                     </div>
@@ -140,7 +136,6 @@
             return {
                 // 表单数据
                 theme: '播客',
-                length: 1000,
                 style: '严肃',
                 num: 1,
                 podcast_list: [{
@@ -192,7 +187,6 @@
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({
                                 theme: this.theme,
-                                length: parseInt(this.length),
                                 style: this.style,
                                 num: parseInt(this.num),
                                 podcast_list: this.podcast_list

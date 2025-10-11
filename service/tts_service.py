@@ -57,7 +57,7 @@ async def audio_generator(task_id):
         except Exception as e:
             logger.error(f"Error in concat_to_whole: {e}")
             raise
-        update_task(task_id, speech=audio_url)
+        update_task(task_id, speech=audio_url, done=True)
         yield {"event": "finish", "data": json.dumps({"task_id": task_id, "url": audio_url})}
 
 

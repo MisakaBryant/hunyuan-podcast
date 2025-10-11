@@ -16,7 +16,7 @@ def insert_task(task_id, prompt):
     with get_database_session() as db_session:
         db_session.add(task)
 
-def update_task(task_id, prompt=None, text=None, speech=None):
+def update_task(task_id, prompt=None, text=None, speech=None, done=False):
     with get_database_session() as db_session:
         task = db_session.get(Task, task_id)
         if task is None:
@@ -27,6 +27,8 @@ def update_task(task_id, prompt=None, text=None, speech=None):
             task.text = text
         if speech is not None:
             task.speech = speech
+        if done:
+            task.done = done
 
 def delete_task(task_id):
     with get_database_session() as db_session:
