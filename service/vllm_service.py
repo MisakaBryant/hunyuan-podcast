@@ -13,6 +13,7 @@ from core.config import (KAFKA_BOOTSTRAP_SERVERS, KAFKA_TOPIC_TEXT,
                         VLLM_REPETITION_PENALTY, VLLM_STOP_TOKEN_IDS)
 from dao.task_dao import get_task, update_task
 from dto.prompt import Prompt
+from utils.parseInput import process_input
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -38,10 +39,11 @@ async def text_generator(task_id):
 
 
 def get_text(theme, style, num):
-    sys_prompt = (f"你现在是一位撰稿人，提供播客稿，要使多角色间的互动交流自然，精准呈现真人交流方式（如：能够接梗玩梗、立场冲突、激烈交流、愉快或不愉快的"
-                   "访谈等交流场景）。应基于指定主题生成有深度、引发思考的播客音频：打造有深度的播客，基于用户指定的主题，生成内容有深度的播客"
-                   "音频。使播客内容能够助力听众跨越认知和领域门槛，做到有依据、有见地，引发听众的深度思考。")
-    user_prompt = theme
+    sys_prompt = (f"请你阅读并理解输入文本，要求依据输入文本内容进行扩写，输出{num}个播客主持人交谈的播客音频，要求风格{style}。"
+"要使多角色间的互动交流自然，精准呈现真人交流方式（如：能够接梗玩梗、立场冲突、激烈交流、愉快或不愉快的访谈等交流场景）。"
+"应基于指定主题生成有深度、引发思考的播客音频：打造有深度的播客，基于用户指定的主题，生成内容有深度的播客音频。"
+"使播客内容能够助力听众跨越认知和领域门槛，做到有依据、有见地，引发听众的深度思考。要求播客时长在3-30分钟，即文稿的长度在500字到5000字之间，随内容合理波动。请严格按照A:内容。 B:内容的格式输出")
+    user_prompt = process_input(theme)
     return _get_vllm(sys_prompt, user_prompt)
 
 
