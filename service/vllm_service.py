@@ -3,7 +3,6 @@ import logging
 import re
 import time
 
-import aiohttp
 from kafka import KafkaProducer
 from openai import OpenAI
 

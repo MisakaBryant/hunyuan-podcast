@@ -11,3 +11,6 @@ markdown2
 beautifulsoup4
 starlette
 aiohttp
+docx2txt
+PyMuPDF
+python-multipart

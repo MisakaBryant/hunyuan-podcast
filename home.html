@@ -17,10 +17,27 @@
                 <div class="grid grid-cols-2 gap-4">
                     <div>
                         <label class="block text-sm font-medium mb-1">主题</label>
-                        <input type="text" x-model="theme" class="w-full border rounded p-2" required>
+                        <div class="space-y-2">
+                            <input type="text" x-model="theme" class="w-full border rounded p-2" placeholder="输入主题或上传文件">
+                            <div class="flex items-center gap-2">
+                                <label class="flex-1">
+                                    <input type="file" @change="onThemeFileChange($event)" accept=".txt,.md,.docx,.pdf" class="hidden">
+                                    <div class="cursor-pointer border rounded p-2 text-center hover:bg-gray-50">
+                                        选择文件 (支持 .txt, .md, .docx, .pdf)
+                                    </div>
+                                </label>
+                                <button type="button" 
+                                        @click="uploadThemeFile()" 
+                                        :disabled="!themeFile"
+                                        class="bg-blue-500 text-white px-4 py-2 rounded hover:bg-blue-600 disabled:bg-gray-400">
+                                    上传
+                                </button>
+                            </div>
+                            <div x-show="themeFileName" class="text-sm text-gray-600" x-text="'已选择: ' + themeFileName"></div>
+                        </div>
                     </div>
                     <div>
-                        <label class="block text-sm font-medium mb-1">风格</label>
+                        <label class="block text-sm font-medium mb-1">风格（严肃、风趣、平实、典雅等）</label>
                         <input type="text" x-model="style" class="w-full border rounded p-2" required>
                     </div>
                     <div>
@@ -135,7 +152,7 @@
         function podcastApp() {
             return {
                 // 表单数据
-                theme: '播客',
+                theme: '',
                 style: '严肃',
                 num: 1,
                 podcast_list: [{
@@ -156,6 +173,8 @@
                 textStream: null,
                 audioStream: null,
                 voices: [],
+                themeFile: null,
+                themeFileName: '',
 
                 // 初始化
                 async init() {
@@ -171,6 +190,53 @@
                         this.voices = await response.json();
                     } catch (error) {
                         console.error('Error loading voices:', error);
+                    }
+                },
+
+                // 文件上传相关方法
+                onThemeFileChange(event) {
+                    const file = event.target.files[0];
+                    if (file) {
+                        const allowedTypes = ['.txt', '.md', '.docx', '.pdf'];
+                        const extension = '.' + file.name.split('.').pop().toLowerCase();
+                        
+                        if (!allowedTypes.includes(extension)) {
+                            alert('不支持的文件格式。请选择 .txt, .md, .docx 或 .pdf 文件');
+                            event.target.value = ''; // 清除文件选择
+                            return;
+                        }
+                        
+                        this.themeFile = file;
+                        this.themeFileName = file.name;
+                    }
+                },
+
+                async uploadThemeFile() {
+                    if (!this.themeFile) {
+                        return;
+                    }
+
+                    const formData = new FormData();
+                    formData.append('file', this.themeFile);
+
+                    try {
+                        const response = await fetch('/api/upload', {
+                            method: 'POST',
+                            body: formData
+                        });
+                        
+                        if (!response.ok) {
+                            throw new Error('上传失败');
+                        }
+
+                        const data = await response.json();
+                        // 自动设置主题为文件路径
+                        this.theme = data.file_path;
+                        // 清除文件选择状态
+                        this.themeFile = null;
+                    } catch (error) {
+                        console.error('Error uploading file:', error);
+                        alert('文件上传失败: ' + error.message);
                     }
                 },
 
