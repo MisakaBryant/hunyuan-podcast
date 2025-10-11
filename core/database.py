@@ -3,8 +3,9 @@ from contextlib import contextmanager
 from sqlalchemy import create_engine
 from sqlalchemy.orm import scoped_session, sessionmaker, declarative_base
 
+from core.config import DATABASE_URL
 
-engine = create_engine("sqlite:///podcast.db", future=True)
+engine = create_engine(DATABASE_URL, future=True)
 db_session = scoped_session(sessionmaker(bind=engine))
 Base = declarative_base()
 Base.metadata.create_all(bind=engine)

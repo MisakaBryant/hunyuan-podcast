@@ -7,18 +7,19 @@ from pathlib import Path
 from gradio_client import Client as GradIOClient, handle_file
 from kafka import KafkaConsumer, TopicPartition
 
+from core.config import (KAFKA_BOOTSTRAP_SERVERS, KAFKA_TOPIC_TEXT,
+                        KAFKA_TOPIC_PARTITION, TTS_SERVICE_URL)
 from dao.task_dao import get_task, update_task
 from dto.prompt import EmoControlMethod, Prompt
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
-URL = "http://127.0.0.1:7860/"
-client = GradIOClient(URL)
+client = GradIOClient(TTS_SERVICE_URL)
 consumer = KafkaConsumer(
-    bootstrap_servers=['192.168.1.151:9092'],
+    bootstrap_servers=KAFKA_BOOTSTRAP_SERVERS,
     auto_offset_reset='earliest'
 )
-consumer.assign([TopicPartition('podcast_text', 0)])
+consumer.assign([TopicPartition(KAFKA_TOPIC_TEXT, KAFKA_TOPIC_PARTITION)])
 
 
 async def audio_generator(task_id):
