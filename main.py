@@ -2,6 +2,7 @@ import uvicorn
 from fastapi import FastAPI
 from sse_starlette import EventSourceResponse
 from starlette.staticfiles import StaticFiles
+from pathlib import Path
 
 from core.database import Base, engine
 from service.task_service import Prompt, get_history_page, new_task
@@ -30,6 +31,14 @@ def stream_audio(task_id: str):
 @app.get("/v1/histories")
 def get_histories(page: int, size: int):
     return get_history_page(page, size)
+
+@app.get("/api/voices")
+def get_voice_list():
+    voice_dir = Path("voice")
+    if not voice_dir.exists():
+        voice_dir.mkdir(exist_ok=True)
+    voices = [str(f.relative_to(voice_dir)) for f in voice_dir.glob("*.wav")]
+    return voices
 
 
 if __name__ == "__main__":
