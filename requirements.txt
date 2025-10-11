@@ -1,8 +1,13 @@
 pydantic
 sqlalchemy
+uvicorn
 fastapi
 sse-starlette
 gradio-client
+requests
+pypdf2
+python-docx
+markdown2
+beautifulsoup4
 starlette
-kafka-python-ng
 aiohttp
