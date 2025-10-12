@@ -9,6 +9,7 @@ from kafka import KafkaConsumer, TopicPartition
 
 from core.config import (KAFKA_BOOTSTRAP_SERVERS, KAFKA_TOPIC_TEXT,
                         KAFKA_TOPIC_PARTITION, TTS_SERVICE_URL)
+from core.kafka_consumer import audio_queue
 from dao.task_dao import get_task, update_task
 from dto.prompt import EmoControlMethod, Prompt
 
@@ -17,7 +18,7 @@ logger = logging.getLogger(__name__)
 client = GradIOClient(TTS_SERVICE_URL)
 consumer = KafkaConsumer(
     bootstrap_servers=KAFKA_BOOTSTRAP_SERVERS,
-    auto_offset_reset='earliest'
+    auto_offset_reset='latest'
 )
 consumer.assign([TopicPartition(KAFKA_TOPIC_TEXT, KAFKA_TOPIC_PARTITION)])
 
@@ -25,11 +26,12 @@ consumer.assign([TopicPartition(KAFKA_TOPIC_TEXT, KAFKA_TOPIC_PARTITION)])
 async def audio_generator(task_id):
     logger.info(f"Start generating audio for task {task_id}")
     output_dir = Path("output") / task_id
+    output_dir.mkdir(parents=True, exist_ok=True)
     prompt_dict = get_task(task_id).prompt
     prompt = Prompt.model_validate(prompt_dict)
     seq_list = []
-    for msg in consumer:
-        segment = json.loads(msg.value.decode('utf-8'))
+    while True:
+        segment = await audio_queue.get()   # 异步等数据
         seq = segment["seq"]
         seq_list.append(seq)
         speaker = segment["speaker"]
@@ -49,7 +51,9 @@ async def audio_generator(task_id):
                 logger.error(f"Error copying file: {e}")
                 raise
             public_url = f"/output/{task_id}/{seq}.wav"
-            yield {"event": "audio", "data": json.dumps({"seq": seq, "url": public_url})}
+            yield f"{json.dumps({'seq': seq, 'url': public_url, 'end': 0})}"
+        if segment["end"] == 1:
+            break
 
     if seq_list:  # 防止空任务
         try:
@@ -58,7 +62,7 @@ async def audio_generator(task_id):
             logger.error(f"Error in concat_to_whole: {e}")
             raise
         update_task(task_id, speech=audio_url, done=True)
-        yield {"event": "finish", "data": json.dumps({"task_id": task_id, "url": audio_url})}
+        yield f"{json.dumps({'task_id': task_id, 'url': audio_url, 'end': 1})}"
 
 
 
@@ -133,4 +137,4 @@ async def concat_to_whole(task_id: str, seq_list: list[int], out_dir: Path):
     if proc.returncode != 0:
         logger.error("concat failed: %s", stderr.decode())
         return ""
-    return whole_path
+    return str(whole_path)

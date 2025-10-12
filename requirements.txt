@@ -14,3 +14,4 @@ aiohttp
 docx2txt
 PyMuPDF
 python-multipart
+openai

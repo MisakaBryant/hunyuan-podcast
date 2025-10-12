@@ -4,12 +4,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Hunyuan Podcast</title>
+    <link rel="icon" href="https://fastapi.tiangolo.com/img/favicon.png">
     <!-- Powered by Alpine.js -->
     <script src="https://cdn.jsdelivr.net/gh/alpinejs/alpine@v2.8.2/dist/alpine.min.js" defer></script>
     <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
 </head>
 <body class="bg-gray-100 p-4">
-    <div class="max-w-4xl mx-auto" x-data="podcastApp()" x-init="loadHistories()">
+    <div class="max-w-4xl mx-auto" x-data="podcastApp()" x-init="init()">
         <!-- 参数设置表单 -->
         <div class="bg-white rounded-lg shadow p-6 mb-6">
             <h2 class="text-xl font-bold mb-4">生成设置</h2>
@@ -71,8 +72,8 @@
                                         <template x-for="(value, emoIndex) in podcast.emo" :key="emoIndex">
                                             <div>
                                                 <label x-text="['高兴', '愤怒', '悲伤', '害怕', '厌恶', '忧郁', '惊讶', '平静'][emoIndex]"></label>
-                                                <input type="number" step="0.1" min="0" max="1" 
-                                                    x-model.number="podcast.emo[emoIndex]" 
+                                                <input type="number" step="0.1" min="0" max="1"
+                                                    x-model.number="podcast.emo[emoIndex]"
                                                     class="border rounded p-2 w-full"
                                                     >
                                             </div>
@@ -109,11 +110,11 @@
             <div class="whitespace-pre-wrap mb-4" x-text="generatedText"></div>
             
             <!-- 音频播放器 -->
-            <div x-show="Object.keys(audioUrls).length > 0" class="space-y-2">
-                <template x-for="(url, seq) in audioUrls" :key="seq">
+            <div x-show="audioUrls.length > 0" class="space-y-2">
+                <template x-for="o in audioUrls">
                     <div>
-                        <p class="text-sm text-gray-600" x-text="'片段 ' + (parseInt(seq) + 1)"></p>
-                        <audio :src="url" controls class="w-full"></audio>
+                        <p class="text-sm text-gray-600" x-text="'片段 ' + (parseInt(o.seq) + 1)"></p>
+                        <audio :src="o.url" controls class="w-full"></audio>
                     </div>
                 </template>
                 <div x-show="finalAudioUrl">
@@ -129,7 +130,7 @@
             <div class="space-y-4">
                 <template x-for="history in histories" :key="history.id">
                     <div class="border-b pb-4">
-                        <p class="font-medium" x-text="JSON.parse(history.prompt).theme"></p>
+                        <p class="font-medium" x-text="history.prompt.theme"></p>
                         <p class="text-sm text-gray-600 mb-2" x-text="history.text"></p>
                         <audio x-show="history.speech" :src="history.speech" controls class="w-full"></audio>
                     </div>
@@ -164,7 +165,7 @@
                 // 状态数据
                 taskId: '',
                 generatedText: '',
-                audioUrls: {},
+                audioUrls: [],
                 finalAudioUrl: '',
                 histories: [],
                 currentPage: 1,
@@ -186,7 +187,7 @@
 
                 async loadVoices() {
                     try {
-                        const response = await fetch('/api/voices');
+                        const response = await fetch('/v1/voices');
                         this.voices = await response.json();
                     } catch (error) {
                         console.error('Error loading voices:', error);
@@ -220,7 +221,7 @@
                     formData.append('file', this.themeFile);
 
                     try {
-                        const response = await fetch('/api/upload', {
+                        const response = await fetch('/v1/upload', {
                             method: 'POST',
                             body: formData
                         });
@@ -242,13 +243,14 @@
 
                 // 方法
                 async submitTask() {
+                    console.log('new task')
                     this.isGenerating = true;
                     this.generatedText = '';
-                    this.audioUrls = {};
+                    this.audioUrls = [];
                     this.finalAudioUrl = '';
                     
                     try {
-                        const response = await fetch('/task', {
+                        const response = await fetch('/v1/task', {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({
@@ -260,7 +262,7 @@
                         });
                         const data = await response.json();
                         this.taskId = data.task_id;
-                        
+                        this.startAudioStream();
                         this.startTextStream();
                     } catch (error) {
                         console.error('Error:', error);
@@ -269,12 +271,12 @@
                 },
 
                 startTextStream() {
-                    this.textStream = new EventSource(`/v1/stream/text?task_id=${this.taskId}`);
+                    console.log('getting text stream')
+                    this.textStream = new EventSource(`/v1/stream/text?task_id=${this.taskId}`)
                     this.textStream.onmessage = (event) => {
                         const data = JSON.parse(event.data);
                         if (data.end === 1) {
                             this.textStream.close();
-                            this.startAudioStream();
                         } else {
                             this.generatedText += data.token;
                         }
@@ -282,12 +284,14 @@
                 },
 
                 startAudioStream() {
+                    console.log('getting audio stream')
                     this.audioStream = new EventSource(`/v1/stream/audio?task_id=${this.taskId}`);
                     this.audioStream.onmessage = (event) => {
                         const data = JSON.parse(event.data);
-                        if (event.type === 'audio') {
-                            this.audioUrls[data.seq] = data.url;
-                        } else if (event.type === 'finish') {
+                        if (data.end === 0) {
+                            this.audioUrls.push({seq: data.seq, url: data.url});
+                            console.log(this.audioUrls)
+                        } else if (data.end === 1) {
                             this.finalAudioUrl = data.url;
                             this.audioStream.close();
                             this.isGenerating = false;

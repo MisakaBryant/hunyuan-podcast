@@ -4,7 +4,7 @@ import re
 import time
 
 from kafka import KafkaProducer
-from openai import OpenAI
+from openai import AsyncOpenAI
 
 from core.config import (KAFKA_BOOTSTRAP_SERVERS, KAFKA_TOPIC_TEXT,
                         VLLM_SERVICE_URL, VLLM_MODEL, VLLM_MAX_TOKENS,
@@ -16,25 +16,25 @@ from utils.parseInput import process_input
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
-client = OpenAI(api_key="EMPTY", base_url=VLLM_SERVICE_URL)
+async_client = AsyncOpenAI(api_key="EMPTY", base_url=VLLM_SERVICE_URL)
 producer = KafkaProducer(value_serializer=lambda v: json.dumps(v).encode('utf-8'),
                          bootstrap_servers=KAFKA_BOOTSTRAP_SERVERS)
 SEG_PATTERN = re.compile(r'\n([A-Z]):')
 ANSWER_START_PATTERN = re.compile(r'<\s*a\s*n\s*s\s*w\s*e\s*r\s*>', re.IGNORECASE)
 ANSWER_END_PATTERN = re.compile(r'<\s*/\s*a\s*n\s*s\s*w\s*e\s*r\s*>', re.IGNORECASE)
-PARENTHESIS_PATTERN = re.compile(r'\(.*?\)')
+PARENTHESIS_PATTERN = re.compile(r'[(（].*?[)）]')
 
 async def text_generator(task_id):
     prompt_dict = get_task(task_id).prompt
     prompt = Prompt.model_validate(prompt_dict)
     text = ""
-    async for data in get_text(prompt.theme, prompt.length, prompt.style, prompt.num):
+    async for data in get_text(prompt.theme, prompt.style, prompt.num):
         if data.get("end") == 1:
             text = data.get("text")
             break
-        yield {"event": "text", "data": json.dumps(data)}
+        yield f"{json.dumps(data)}"
     update_task(task_id, text=text)
-    yield {"event": "finish", "data": json.dumps({"task_id": task_id, "text": text})}
+    yield f"{json.dumps({'task_id': task_id, 'text': text, 'end': 1})}"
 
 
 def get_text(theme, style, num):
@@ -56,7 +56,7 @@ async def _get_vllm(sys_prompt, user_prompt):
     token_cnt = 0
     is_answer = False
     
-    stream = client.chat.completions.create(
+    stream = await async_client.chat.completions.create(
         model=VLLM_MODEL,
         messages=[
             {"role": "system", "content": sys_prompt},
@@ -93,36 +93,39 @@ async def _get_vllm(sys_prompt, user_prompt):
                     if m:
                         # 去掉</answer>
                         buffer = buffer[:m.start()]
-                        while is_answer:
-                            m = SEG_PATTERN.search(buffer)
-                            if not m:
-                                break
-                            speaker = m.group(1)
-                            head, buffer = buffer[:m.start()], buffer[m.end():]
-                            # 上一段写入kafka
-                            if current_speaker and head.strip():
-                                # 去掉头尾空格和括号内内容
-                                head = PARENTHESIS_PATTERN.sub("", head).strip()
-                                logger.info(f"Segment {seq}: Speaker {current_speaker}, Text: {head}")
-                                producer.send(KAFKA_TOPIC_TEXT, {"seq": seq, "speaker": current_speaker, "text": head})
-                                seq += 1
-                            current_speaker = speaker
-                        # 统计
-                        if first_token_t is None:
-                            first_token_t = time.time()
-                        token_cnt += len(delta)  # 字符级计数（可换 split）
-                        text += delta
-                        print(delta, end="", flush=True)
-                        yield {"response_id": rep_id, "end": 0, "token": delta}
+                while is_answer:
+                    m = SEG_PATTERN.search(buffer)
+                    if not m:
+                        break
+                    speaker = m.group(1)
+                    head, buffer = buffer[:m.start()], buffer[m.end():]
+                    # 上一段写入kafka
+                    if current_speaker and head.strip():
+                        # 去掉头尾空格和括号内内容
+                        head = PARENTHESIS_PATTERN.sub("", head).strip()
+                        logger.info(f"Segment {seq}: Speaker {current_speaker}, Text: {head}")
+                        producer.send(KAFKA_TOPIC_TEXT, {"seq": seq, "speaker": current_speaker, "text": head, "end": 0})
+                        seq += 1
+                    current_speaker = speaker
 
-            # 最后一段写入kafka
-            if current_speaker and buffer.strip():
-                # 去掉头尾空格和括号内内容
-                buffer = PARENTHESIS_PATTERN.sub("", buffer).strip()
-                producer.send(KAFKA_TOPIC_TEXT, {"seq": seq, "speaker": current_speaker, "text": buffer})
-            total_t = time.time() - first_token_t
-            logger.info("\n----- 统计 -----")
-            logger.info(f"首 token 延迟：{(first_token_t - time.time() + total_t) * 1000:.1f} ms")
-            logger.info(f"输出速度：{token_cnt / total_t:.1f} 字符/s")
+                # 统计
+                if first_token_t is None:
+                    first_token_t = time.time()
+                token_cnt += len(delta)  # 字符级计数（可换 split）
+                text += delta
+                print(delta, end="", flush=True)
+                yield {"response_id": rep_id, "end": 0, "token": delta}
 
-        yield {"response_id": rep_id, "end": 1, "text": text}
+    # 最后一段写入kafka
+    if current_speaker and buffer.strip():
+        # 去掉头尾空格和括号内内容
+        buffer = PARENTHESIS_PATTERN.sub("", buffer).strip()
+        logger.info(f"Segment {seq}: Speaker {current_speaker}, Text: {buffer}")
+        producer.send(KAFKA_TOPIC_TEXT, {"seq": seq, "speaker": current_speaker, "text": buffer, "end": 1})
+
+    total_t = time.time() - first_token_t
+    logger.info("\n----- 统计 -----")
+    logger.info(f"首 token 延迟：{(first_token_t - time.time() + total_t) * 1000:.1f} ms")
+    logger.info(f"输出速度：{token_cnt / total_t:.1f} 字符/s")
+
+    yield {"response_id": rep_id, "end": 1, "text": text}
