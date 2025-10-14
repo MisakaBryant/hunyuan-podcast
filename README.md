@@ -41,9 +41,11 @@ pip install -r requirements.txt
 
 ### 外部服务依赖
 
+> 在`core/config.py`中修改对应配置
+
 1. **Kafka**
    - 安装指南：[Apache Kafka Quickstart](https://kafka.apache.org/quickstart)
-   - 确保Kafka服务器正在运行，并配置以下环境变量：
+   - 确保Kafka服务器正在运行，并配置以下变量：
      - `KAFKA_BOOTSTRAP_SERVERS`：Kafka服务器地址
      - `KAFKA_TOPIC_TEXT`：文本主题名称
      - `KAFKA_TOPIC_PARTITION`：分区编号
@@ -55,37 +57,28 @@ pip install -r requirements.txt
      pip install vllm
      ```
    - 详细部署指南请参考vLLM官方文档
-   - 配置环境变量：`VLLM_SERVICE_URL`
+   - 配置变量：`VLLM_SERVICE_URL`
 
 3. **IndexTTS服务**
    - 项目地址：[IndexTTS GitHub](https://github.com/index-tts/index-tts.git)
    - 语音合成服务
-   - 配置环境变量：`TTS_SERVICE_URL`
+   - 配置变量：`TTS_SERVICE_URL`
 
-## 配置说明
-
-1. 创建`.env`文件并配置以下环境变量：
-   ```env
-   KAFKA_BOOTSTRAP_SERVERS=localhost:9092
-   KAFKA_TOPIC_TEXT=your_text_topic
-   KAFKA_TOPIC_PARTITION=0
-   VLLM_SERVICE_URL=http://localhost:8000
-   TTS_SERVICE_URL=http://localhost:7860
-   ```
 
 ## 目录结构
 
 ```
 hunyuan-podcast/
 ├── voice/         # 播客音色音频文件
-├── core/          # 核心配置和服务
+├── core/          # 核心配置和数据库
 ├── dao/           # 数据访问层
 ├── dto/           # 数据传输对象
 ├── model/         # 数据模型
 ├── service/       # 业务逻辑层
 ├── test/          # 测试文件
 ├── utils/         # 工具函数
-└── main.py        # 应用入口
+├── main.py        # 应用入口
+└── home.html      # 前端页面
 ```
 
 ## 运行应用
