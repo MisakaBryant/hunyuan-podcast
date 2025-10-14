@@ -62,7 +62,6 @@
                                     <label class="block text-sm font-medium mb-1">情感控制方法</label>
                                     <select x-model="podcast.emo_control_method" class="w-full border rounded p-2">
                                         <option>与音色参考音频相同</option>
-                                        <option>使用情感参考音频</option>
                                         <option>使用情感向量控制</option>
                                     </select>
                                 </div>
@@ -92,8 +91,8 @@
                                             </select>
                                         </label>
                                         <button type="button" @click="previewVoice(podcast.voice_path)"
-                                                class="bg-gray-200 text-gray-700 px-6 h-10 rounded hover:bg-gray-300 flex items-center justify-center leading-none">
-                                            预览
+                                                class="bg-gray-200 text-gray-700 px-6 h-10 rounded hover:bg-gray-300 flex items-center justify-center leading-none"
+                                                x-text="isPreviewing ? '暂停' : '预览'">
                                         </button>
                                     </div>
                                 </div>
@@ -182,6 +181,8 @@
                 textStream: null,
                 audioStream: null,
                 voices: [],
+                preview: null,
+                isPreviewing: false,
                 themeFile: null,
                 themeFileName: '',
 
@@ -203,12 +204,18 @@
                 },
 
                 previewVoice(voicePath) {
-                    if (!voicePath) {
-                        alert('请先选择音色文件');
-                        return;
+                    if (this.isPreviewing) {
+                        this.preview.pause()
+                        this.isPreviewing = false
+                    } else {
+                        if (!voicePath) {
+                            alert('请先选择音色文件');
+                            return;
+                        }
+                        this.preview = new Audio(voicePath);
+                        this.preview.play();
+                        this.isPreviewing = true
                     }
-                    const audio = new Audio(voicePath);
-                    audio.play();
                 },
 
                 // 文件上传相关方法
@@ -329,7 +336,7 @@
                 addPodcast() {
                     this.podcast_list.push({
                         emo_control_method: '与音色参考音频相同',
-                        emo: [0, 0, 0, 0, 0, 0, 0, 0],
+                        emo: [0.1, 0, 0, 0, 0, 0, 0, 0.3],
                         voice_path: ''
                     });
                 },

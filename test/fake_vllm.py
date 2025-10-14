@@ -19,7 +19,7 @@ txt = """<think>
 <answer>
 A: 你好呀
 
-A: ciallo
+B: 你好呀
 
 </answer>"""
 
