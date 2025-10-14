@@ -27,8 +27,8 @@
                                         选择文件 (支持 .txt, .md, .docx, .pdf)
                                     </div>
                                 </label>
-                                <button type="button" 
-                                        @click="uploadThemeFile()" 
+                                <button type="button"
+                                        @click="uploadThemeFile()"
                                         :disabled="!themeFile"
                                         class="bg-blue-500 text-white px-4 py-2 rounded hover:bg-blue-600 disabled:bg-gray-400">
                                     上传
@@ -54,7 +54,7 @@
                         <div class="border p-4 rounded">
                             <div class="flex justify-between mb-2">
                                 <span x-text="'播客 ' + (index + 1)"></span>
-                                <button type="button" @click="removePodcast(index)" 
+                                <button type="button" @click="removePodcast(index)"
                                         class="text-red-500" x-show="podcast_list.length > 1">删除</button>
                             </div>
                             <div class="space-y-2">
@@ -62,7 +62,6 @@
                                     <label class="block text-sm font-medium mb-1">情感控制方法</label>
                                     <select x-model="podcast.emo_control_method" class="w-full border rounded p-2">
                                         <option>与音色参考音频相同</option>
-                                        <option>使用情感参考音频</option>
                                         <option>使用情感向量控制</option>
                                     </select>
                                 </div>
@@ -82,22 +81,30 @@
                                 </div>
                                 <div>
                                     <label class="block text-sm font-medium mb-1">音色文件</label>
-                                    <select x-model="podcast.voice_path" class="w-full border rounded p-2" required>
-                                        <option value="">请选择音色</option>
-                                        <template x-for="voice in voices" :key="voice">
-                                            <option :value="'voice/' + voice" x-text="voice"></option>
-                                        </template>
-                                    </select>
+                                    <div class="flex items-center gap-2">
+                                        <label class="flex-1">
+                                            <select x-model="podcast.voice_path" class="w-full border rounded p-2" required>
+                                                <option value="">请选择音色</option>
+                                                <template x-for="voice in voices" :key="voice">
+                                                    <option :value="'voice/' + voice" x-text="voice"></option>
+                                                </template>
+                                            </select>
+                                        </label>
+                                        <button type="button" @click="previewVoice(podcast.voice_path)"
+                                                class="bg-gray-200 text-gray-700 px-6 h-10 rounded hover:bg-gray-300 flex items-center justify-center leading-none"
+                                                x-text="isPreviewing ? '暂停' : '预览'">
+                                        </button>
+                                    </div>
                                 </div>
                             </div>
                         </div>
                     </template>
-                    <button type="button" @click="addPodcast" 
+                    <button type="button" @click="addPodcast"
                             class="text-blue-500" x-show="podcast_list.length < num">添加播客音色</button>
                 </div>
 
-                <button type="submit" 
-                        :disabled="isGenerating" 
+                <button type="submit"
+                        :disabled="isGenerating"
                         class="w-full bg-blue-500 text-white py-2 px-4 rounded hover:bg-blue-600 disabled:bg-gray-400">
                     <span x-text="isGenerating ? '生成中...' : '开始生成'"></span>
                 </button>
@@ -108,7 +115,7 @@
         <div class="bg-white rounded-lg shadow p-6 mb-6" x-show="generatedText">
             <h2 class="text-xl font-bold mb-4">生成结果</h2>
             <div class="whitespace-pre-wrap mb-4" x-text="generatedText"></div>
-            
+
             <!-- 音频播放器 -->
             <div x-show="audioUrls.length > 0" class="space-y-2">
                 <template x-for="o in audioUrls">
@@ -136,14 +143,14 @@
                     </div>
                 </template>
             </div>
-            
+
             <!-- 分页控制 -->
             <div class="flex justify-between items-center mt-4">
-                <button @click="currentPage--; loadHistories()" 
+                <button @click="currentPage--; loadHistories()"
                         :disabled="currentPage <= 1"
                         class="px-4 py-2 border rounded disabled:opacity-50">上一页</button>
                 <span x-text="'第 ' + currentPage + ' 页'"></span>
-                <button @click="currentPage++; loadHistories()" 
+                <button @click="currentPage++; loadHistories()"
                         class="px-4 py-2 border rounded">下一页</button>
             </div>
         </div>
@@ -161,7 +168,7 @@
                     emo: [0.1, 0, 0, 0, 0, 0, 0, 0.3],
                     voice_path: ''
                 }],
-                
+
                 // 状态数据
                 taskId: '',
                 generatedText: '',
@@ -174,6 +181,8 @@
                 textStream: null,
                 audioStream: null,
                 voices: [],
+                preview: null,
+                isPreviewing: false,
                 themeFile: null,
                 themeFileName: '',
 
@@ -194,19 +203,34 @@
                     }
                 },
 
+                previewVoice(voicePath) {
+                    if (this.isPreviewing) {
+                        this.preview.pause()
+                        this.isPreviewing = false
+                    } else {
+                        if (!voicePath) {
+                            alert('请先选择音色文件');
+                            return;
+                        }
+                        this.preview = new Audio(voicePath);
+                        this.preview.play();
+                        this.isPreviewing = true
+                    }
+                },
+
                 // 文件上传相关方法
                 onThemeFileChange(event) {
                     const file = event.target.files[0];
                     if (file) {
                         const allowedTypes = ['.txt', '.md', '.docx', '.pdf'];
                         const extension = '.' + file.name.split('.').pop().toLowerCase();
-                        
+
                         if (!allowedTypes.includes(extension)) {
                             alert('不支持的文件格式。请选择 .txt, .md, .docx 或 .pdf 文件');
                             event.target.value = ''; // 清除文件选择
                             return;
                         }
-                        
+
                         this.themeFile = file;
                         this.themeFileName = file.name;
                     }
@@ -225,7 +249,7 @@
                             method: 'POST',
                             body: formData
                         });
-                        
+
                         if (!response.ok) {
                             throw new Error('上传失败');
                         }
@@ -248,7 +272,7 @@
                     this.generatedText = '';
                     this.audioUrls = [];
                     this.finalAudioUrl = '';
-                    
+
                     try {
                         const response = await fetch('/v1/task', {
                             method: 'POST',
@@ -312,7 +336,7 @@
                 addPodcast() {
                     this.podcast_list.push({
                         emo_control_method: '与音色参考音频相同',
-                        emo: [0, 0, 0, 0, 0, 0, 0, 0],
+                        emo: [0.1, 0, 0, 0, 0, 0, 0, 0.3],
                         voice_path: ''
                     });
                 },

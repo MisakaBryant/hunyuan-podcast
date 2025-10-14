@@ -80,7 +80,7 @@ def get_voice_list():
     voice_dir = Path("voice")
     if not voice_dir.exists():
         voice_dir.mkdir(exist_ok=True)
-    voices = [str(f.relative_to(voice_dir)) for f in voice_dir.glob("*.wav")]
+    voices = [str(f.relative_to(voice_dir)) for p in ["*.wav", "*.WAV", "*.mp3", "*.MP3"] for f in voice_dir.glob(p)]
     return voices
 
 
