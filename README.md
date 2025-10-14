@@ -53,9 +53,22 @@ pip install -r requirements.txt
 2. **vLLM服务**
    - 项目地址：[vLLM GitHub](https://github.com/vllm-project/vllm)
    - 基础安装：
-     ```bash
-     pip install vllm
-     ```
+     - 检查gpu支持
+       ```bash
+       nvidia-smi
+       ```
+
+       此处显示的cuda版本是最高支持的版本
+      - 安装anaconda或miniconda
+
+     - 创建新的虚拟环境
+       ```bash
+       conda create -n vllm python==3.10
+       ```
+
+     - 安装cuda toolkit，版本请参考vllm文档中指定的版本 [GPU - vLLM 文档](https://docs.vllm.com.cn/en/latest/getting_started/installation/gpu.html#nvidia-cuda) ，当前为12.8
+
+     - 安装cuda对应版本的pytorch [Get Started](https://pytorch.org/get-started/locally/)
    - 详细部署指南请参考vLLM官方文档
    - 配置变量：`VLLM_SERVICE_URL`
 
