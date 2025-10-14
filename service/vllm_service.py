@@ -7,12 +7,13 @@ from kafka import KafkaProducer
 from openai import AsyncOpenAI
 
 from core.config import (KAFKA_BOOTSTRAP_SERVERS, KAFKA_TOPIC_TEXT,
-                        VLLM_SERVICE_URL, VLLM_MODEL, VLLM_MAX_TOKENS,
-                        VLLM_TEMPERATURE, VLLM_TOP_P, VLLM_TOP_K,
-                        VLLM_REPETITION_PENALTY, VLLM_STOP_TOKEN_IDS)
+                         VLLM_SERVICE_URL, VLLM_MODEL, VLLM_MAX_TOKENS,
+                         VLLM_TEMPERATURE, VLLM_TOP_P, VLLM_TOP_K,
+                         VLLM_REPETITION_PENALTY, VLLM_STOP_TOKEN_IDS)
 from dao.task_dao import get_task, update_task
 from dto.prompt import Prompt
 from utils.parseInput import process_input
+from utils.searchAgent import SearchAgent
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -23,6 +24,7 @@ SEG_PATTERN = re.compile(r'\n([A-Z]):')
 ANSWER_START_PATTERN = re.compile(r'<\s*a\s*n\s*s\s*w\s*e\s*r\s*>', re.IGNORECASE)
 ANSWER_END_PATTERN = re.compile(r'<\s*/\s*a\s*n\s*s\s*w\s*e\s*r\s*>', re.IGNORECASE)
 PARENTHESIS_PATTERN = re.compile(r'[(（].*?[)）]')
+
 
 async def text_generator(task_id):
     prompt_dict = get_task(task_id).prompt
@@ -37,12 +39,34 @@ async def text_generator(task_id):
     yield f"{json.dumps({'task_id': task_id, 'text': text, 'end': 1})}"
 
 
-def get_text(theme, style, num):
-    sys_prompt = (f"请你阅读并理解输入文本，要求依据输入文本内容进行扩写，输出{num}个播客主持人交谈的播客音频，要求风格{style}。"
-"要使多角色间的互动交流自然，精准呈现真人交流方式（如：能够接梗玩梗、立场冲突、激烈交流、愉快或不愉快的访谈等交流场景）。"
-"应基于指定主题生成有深度、引发思考的播客音频：打造有深度的播客，基于用户指定的主题，生成内容有深度的播客音频。"
-"使播客内容能够助力听众跨越认知和领域门槛，做到有依据、有见地，引发听众的深度思考。要求播客时长在3-30分钟，即文稿的长度在500字到5000字之间，随内容合理波动。请严格按照A:内容。 B:内容的格式输出")
+def get_text(theme, style, num, online_search_agent: str | None = "bocha"):
+    sys_prompt = (
+        f"请你阅读并理解输入文本，要求依据输入文本内容进行扩写，输出{num}个播客主持人交谈的播客音频，要求风格{style}。"
+        "要使多角色间的互动交流自然，精准呈现真人交流方式（如：能够接梗玩梗、立场冲突、激烈交流、愉快或不愉快的访谈等交流场景）。"
+        "应基于指定主题生成有深度、引发思考的播客音频：打造有深度的播客，基于用户指定的主题，生成内容有深度的播客音频。"
+        "使播客内容能够助力听众跨越认知和领域门槛，做到有依据、有见地，引发听众的深度思考。要求播客时长在3-30分钟，即文稿的长度在500字到5000字之间，随内容合理波动。请严格按照A:内容。 B:内容的格式输出")
     user_prompt = process_input(theme)
+    user_prompt = "本次播客的主题为: " + user_prompt
+    user_prompt += "\n我们获得了一些新的信息，如果对本次播客内容有帮助，可以进行参考："
+    # 网页搜索
+    if online_search_agent:
+        search_agent = SearchAgent(online_search_agent)
+        search_results = search_agent.search(query=user_prompt, summary=True)
+        if search_results:
+            for search_title, search_result in search_results.items():
+                snippet = search_result.get("snippet", "")
+                summary = search_result.get("summary", "")
+                # url = search_result.get("url", "")
+                if snippet:
+                    user_prompt += f"\n针对本次播客的内容，找到了一份这样的参考资料，其简要介绍如下"
+                    user_prompt += f"\n{snippet}"
+                if summary:
+                    user_prompt += f"\n这个搜索内容的总结如下，可以进行参考：\n{summary}"
+                # if url:
+                #     user_prompt += f"\n相关链接：{url}"
+
+    # print(user_prompt)
+
     return _get_vllm(sys_prompt, user_prompt)
 
 
@@ -55,7 +79,7 @@ async def _get_vllm(sys_prompt, user_prompt):
     first_token_t = None
     token_cnt = 0
     is_answer = False
-    
+
     stream = await async_client.chat.completions.create(
         model=VLLM_MODEL,
         messages=[
@@ -72,7 +96,7 @@ async def _get_vllm(sys_prompt, user_prompt):
         },
         stream=True
     )
-    
+
     async for chunk in stream:
         if rep_id is None:
             rep_id = chunk.id
@@ -129,3 +153,7 @@ async def _get_vllm(sys_prompt, user_prompt):
     logger.info(f"输出速度：{token_cnt / total_t:.1f} 字符/s")
 
     yield {"response_id": rep_id, "end": 1, "text": text}
+
+
+if __name__ == "__main__":
+    get_text("阿里巴巴2024年的ESG报告", "轻松幽默", 2)
