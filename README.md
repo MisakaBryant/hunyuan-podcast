@@ -32,6 +32,11 @@
      # Linux/macOS
      source venv/bin/activate
      ```
+     或conda:
+     ```bash
+     conda create -n hunyuanpodcast python=3.10
+     conda activate hunyuanpodcast
+     ```
 
 ### Python 依赖安装
 
@@ -74,7 +79,7 @@ pip install -r requirements.txt
 
 3. **IndexTTS服务**
    - 项目地址：[IndexTTS GitHub](https://github.com/index-tts/index-tts.git)
-   - 语音合成服务
+   - 语音合成服务，安装指南详见项目`README`
    - 配置变量：`TTS_SERVICE_URL`
 
 
