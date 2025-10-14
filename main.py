@@ -8,6 +8,7 @@ import uvicorn
 from fastapi import FastAPI, UploadFile, File, HTTPException
 from sse_starlette import EventSourceResponse
 from starlette.staticfiles import StaticFiles
+from fastapi.responses import RedirectResponse
 
 from core.database import Base, engine
 from core.kafka_consumer import _kafka_consumer_thread
@@ -46,6 +47,11 @@ app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
 app.mount("/static", StaticFiles(directory=".", html=True), name="static")
 
 Base.metadata.create_all(bind=engine)
+
+
+@app.get("/")
+async def root():
+    return RedirectResponse(url="/static/home.html")
 
 
 @app.post("/v1/task")
