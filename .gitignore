@@ -3,3 +3,4 @@ output
 uploads
 
 *.db
+*.pyc
