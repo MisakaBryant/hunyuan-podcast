@@ -1,0 +1,9 @@
+pydantic
+sqlalchemy
+fastapi
+sse-starlette
+gradio-client
+starlette
+kafka-python-ng
+aiohttp
+python-dotenv

@@ -1,0 +1,13 @@
+.venv/
+.idea/
+assets/
+checkpoints/
+hf_cache/
+index-tts/
+output/
+test/
+useful_output/
+SecretKey.csv
+.env
+
+podcast_script_generator/models/
